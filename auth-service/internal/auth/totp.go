@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/subtle"
 	"encoding/base32"
 	"encoding/binary"
 	"fmt"
@@ -14,8 +15,7 @@ import (
 
 func GenerateTOTPSecret() (string, error) {
 	secret := make([]byte, 20)
-	_, err := rand.Read(secret)
-	if err != nil {
+	if _, err := rand.Read(secret); err != nil {
 		return "", fmt.Errorf("failed to generate random bytes for TOTP: %w", err)
 	}
 	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(secret), nil
@@ -40,25 +40,30 @@ func GenerateTOTPCode(secret string, timeStep int64) (string, error) {
 
 	offset := sum[len(sum)-1] & 0x0f
 	binaryCode := binary.BigEndian.Uint32(sum[offset : offset+4])
-	binaryCode = binaryCode & 0x7fffffff
+	binaryCode &= 0x7fffffff
 	code := binaryCode % uint32(math.Pow10(6))
 	return fmt.Sprintf("%06d", code), nil
 }
 
-func ValidateTOTPCode(secret, code string) bool {
+// ValidateTOTPCodeWithStep verifies a 6-digit TOTP code across a +/- 1 time-step window
+// using constant-time comparison and returns the matching time step to enable replay protection.
+func ValidateTOTPCodeWithStep(secret, code string) (int64, bool) {
 	if len(code) != 6 {
-		return false
+		return 0, false
 	}
 
-	currentTime := time.Now().Unix()
-	currentStep := currentTime / 30
-
+	currentStep := time.Now().Unix() / 30
 	for i := int64(-1); i <= 1; i++ {
-		generated, err := GenerateTOTPCode(secret, currentStep+i)
-		if err == nil && generated == code {
-			return true
+		step := currentStep + i
+		generated, err := GenerateTOTPCode(secret, step)
+		if err == nil && subtle.ConstantTimeCompare([]byte(generated), []byte(code)) == 1 {
+			return step, true
 		}
 	}
+	return 0, false
+}
 
-	return false
+func ValidateTOTPCode(secret, code string) bool {
+	_, ok := ValidateTOTPCodeWithStep(secret, code)
+	return ok
 }
