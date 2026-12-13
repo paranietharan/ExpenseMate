@@ -58,8 +58,12 @@ func main() {
 			}
 		}
 		if *seedOnly {
-			if err := database.SeedAdmin(cliCtx, dbConn, cfg.AdminEmail, cfg.AdminPassword, logger); err != nil {
+			if err := database.SeedAdmin(cliCtx, dbConn, cfg.AdminName, cfg.AdminEmail, cfg.AdminPassword, logger); err != nil {
 				logger.Error("admin seed failed", "error", err)
+				os.Exit(1)
+			}
+			if err := database.SeedUsers(cliCtx, dbConn, cfg.SeedUsersJSON, logger); err != nil {
+				logger.Error("users seed failed", "error", err)
 				os.Exit(1)
 			}
 		}
@@ -78,9 +82,14 @@ func main() {
 		logger.Error("database migration failed", "error", err)
 		os.Exit(1)
 	}
-	if err := database.SeedAdmin(migCtx, dbConn, cfg.AdminEmail, cfg.AdminPassword, logger); err != nil {
+	if err := database.SeedAdmin(migCtx, dbConn, cfg.AdminName, cfg.AdminEmail, cfg.AdminPassword, logger); err != nil {
 		migCancel()
 		logger.Error("admin seed failed", "error", err)
+		os.Exit(1)
+	}
+	if err := database.SeedUsers(migCtx, dbConn, cfg.SeedUsersJSON, logger); err != nil {
+		migCancel()
+		logger.Error("users seed failed", "error", err)
 		os.Exit(1)
 	}
 	migCancel()

@@ -106,8 +106,10 @@ services:
       RABBITMQ_USER: ${RABBITMQ_USER:-admin}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-RabbitMQPassword@1234}
       RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-expensemate.events}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@expensemate.com}
+      ADMIN_NAME: ${ADMIN_NAME:-Paranietharan}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-paranietharan.admin@expensemate.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-SuperSecureAdminPassword123!}
+      SEED_USERS: ${SEED_USERS:-}
       PRINT_MFA_CODES_TO_CONSOLE: ${PRINT_MFA_CODES_TO_CONSOLE:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-dev-only-insecure-totp-key-change-me}

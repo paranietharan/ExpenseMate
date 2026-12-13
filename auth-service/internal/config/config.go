@@ -29,8 +29,10 @@ type Config struct {
 	RedisPassword string
 
 	// Seeding config
+	AdminName     string
 	AdminEmail    string
 	AdminPassword string
+	SeedUsersJSON string
 
 	// Security / Cookie / MFA config
 	PrintMFACodes     bool
@@ -73,8 +75,10 @@ func Load(logger *slog.Logger) Config {
 		RedisHost:         getenv(logger, "REDIS_HOST", "localhost"),
 		RedisPort:         getenv(logger, "REDIS_PORT", "6379"),
 		RedisPassword:     getenv(logger, "REDIS_PASSWORD", ""),
-		AdminEmail:        getenv(logger, "ADMIN_EMAIL", "admin@expensemate.com"),
+		AdminName:         getenv(logger, "ADMIN_NAME", "Paranietharan"),
+		AdminEmail:        getenv(logger, "ADMIN_EMAIL", "paranietharan.admin@expensemate.com"),
 		AdminPassword:     getenv(logger, "ADMIN_PASSWORD", "adminpassword"),
+		SeedUsersJSON:     os.Getenv("SEED_USERS"),
 		PrintMFACodes:     printMFA,
 		CookieSecure:      cookieSecure,
 		TOTPEncryptionKey: totpKey,
