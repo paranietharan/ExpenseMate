@@ -3,6 +3,8 @@ services:
   auth-db:
     image: postgres:15-alpine
     container_name: auth-db
+    ports:
+      - "5432:5432"
     environment:
       POSTGRES_USER: ${AUTH_DB_USER:-auth_user}
       POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:-AuthPassword@1234}
@@ -19,6 +21,8 @@ services:
   expense-db:
     image: postgres:15-alpine
     container_name: expense-db
+    ports:
+      - "5433:5432"
     environment:
       POSTGRES_USER: ${EXPENSE_DB_USER:-expense_user}
       POSTGRES_PASSWORD: ${EXPENSE_DB_PASSWORD:-ExpensePassword@1234}
@@ -35,6 +39,8 @@ services:
   redis:
     image: redis:7-alpine
     container_name: redis-cache
+    ports:
+      - "6379:6379"
     command: redis-server --requirepass "${REDIS_PASSWORD:-RedisPassword@1234}" --save 60 1 --loglevel warning
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-RedisPassword@1234}
@@ -50,6 +56,9 @@ services:
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: rabbitmq-broker
+    ports:
+      - "5672:5672"
+      - "15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-admin}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-RabbitMQPassword@1234}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -21,17 +22,16 @@ import (
 )
 
 func main() {
+	migrateUp := flag.Bool("migrate-up", false, "run database up migrations and exit")
+	migrateDown := flag.Bool("migrate-down", false, "revert database migrations and exit")
+	seedOnly := flag.Bool("seed", false, "run admin seed and exit")
+	flag.Parse()
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	slog.SetDefault(logger)
 
 	logger.Info("starting auth-service")
 	cfg := config.Load(logger)
-
-	cipher, err := crypto.NewCipher(cfg.TOTPEncryptionKey)
-	if err != nil {
-		logger.Error("failed to initialize TOTP cipher", "error", err)
-		os.Exit(1)
-	}
 
 	ctx := context.Background()
 	dbConn, err := database.InitDB(ctx, cfg.DBHost, cfg.DBPort, cfg.DBUser, cfg.DBPassword, cfg.DBName, cfg.DBSSLMode)
@@ -40,6 +40,37 @@ func main() {
 		os.Exit(1)
 	}
 	defer dbConn.Close()
+
+	if *migrateUp || *migrateDown || *seedOnly {
+		cliCtx, cliCancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cliCancel()
+
+		if *migrateDown {
+			if err := database.MigrateDown(cliCtx, dbConn, logger); err != nil {
+				logger.Error("database migrate-down failed", "error", err)
+				os.Exit(1)
+			}
+		}
+		if *migrateUp {
+			if err := database.Migrate(cliCtx, dbConn, logger); err != nil {
+				logger.Error("database migrate-up failed", "error", err)
+				os.Exit(1)
+			}
+		}
+		if *seedOnly {
+			if err := database.SeedAdmin(cliCtx, dbConn, cfg.AdminEmail, cfg.AdminPassword, logger); err != nil {
+				logger.Error("admin seed failed", "error", err)
+				os.Exit(1)
+			}
+		}
+		return
+	}
+
+	cipher, err := crypto.NewCipher(cfg.TOTPEncryptionKey)
+	if err != nil {
+		logger.Error("failed to initialize TOTP cipher", "error", err)
+		os.Exit(1)
+	}
 
 	migCtx, migCancel := context.WithTimeout(ctx, 30*time.Second)
 	if err := database.Migrate(migCtx, dbConn, logger); err != nil {

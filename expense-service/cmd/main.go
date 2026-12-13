@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -21,6 +22,10 @@ import (
 )
 
 func main() {
+	migrateUp := flag.Bool("migrate-up", false, "run database up migrations and exit")
+	migrateDown := flag.Bool("migrate-down", false, "revert database migrations and exit")
+	flag.Parse()
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	slog.SetDefault(logger)
 
@@ -34,6 +39,25 @@ func main() {
 		os.Exit(1)
 	}
 	defer dbConn.Close()
+
+	if *migrateUp || *migrateDown {
+		cliCtx, cliCancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cliCancel()
+
+		if *migrateDown {
+			if err := database.MigrateDown(cliCtx, dbConn, logger); err != nil {
+				logger.Error("database migrate-down failed", "error", err)
+				os.Exit(1)
+			}
+		}
+		if *migrateUp {
+			if err := database.Migrate(cliCtx, dbConn, logger); err != nil {
+				logger.Error("database migrate-up failed", "error", err)
+				os.Exit(1)
+			}
+		}
+		return
+	}
 
 	migCtx, migCancel := context.WithTimeout(ctx, 30*time.Second)
 	if err := database.Migrate(migCtx, dbConn, logger); err != nil {
