@@ -147,10 +147,13 @@ func (c *Consumer) Run(ctx context.Context) {
 			return
 		}
 
-		err := c.consumeOnce(ctx)
+		wasConnected, err := c.consumeOnce(ctx)
 		c.connected.Store(false)
 		if ctx.Err() != nil {
 			return
+		}
+		if wasConnected {
+			backoff = time.Second
 		}
 
 		c.logger.Warn("rabbitmq consumer disconnected, reconnecting", "error", err, "backoff_s", backoff.Seconds())
@@ -167,36 +170,36 @@ func (c *Consumer) Run(ctx context.Context) {
 	}
 }
 
-func (c *Consumer) consumeOnce(ctx context.Context) error {
+func (c *Consumer) consumeOnce(ctx context.Context) (bool, error) {
 	amqpURI := fmt.Sprintf("amqp://%s:%s@%s:%s/",
 		c.cfg.RabbitMQUser, c.cfg.RabbitMQPassword, c.cfg.RabbitMQHost, c.cfg.RabbitMQPort)
 
 	conn, err := amqp.Dial(amqpURI)
 	if err != nil {
-		return fmt.Errorf("dial rabbitmq: %w", err)
+		return false, fmt.Errorf("dial rabbitmq: %w", err)
 	}
 	defer conn.Close()
 
 	ch, err := conn.Channel()
 	if err != nil {
-		return fmt.Errorf("open channel: %w", err)
+		return false, fmt.Errorf("open channel: %w", err)
 	}
 	defer ch.Close()
 
 	// Declare dead-letter exchange and queue.
 	if err := ch.ExchangeDeclare(c.cfg.RabbitMQDLX, "direct", true, false, false, false, nil); err != nil {
-		return fmt.Errorf("declare dlx: %w", err)
+		return false, fmt.Errorf("declare dlx: %w", err)
 	}
 	if _, err := ch.QueueDeclare(c.cfg.RabbitMQDLQ, true, false, false, false, nil); err != nil {
-		return fmt.Errorf("declare dlq: %w", err)
+		return false, fmt.Errorf("declare dlq: %w", err)
 	}
 	if err := ch.QueueBind(c.cfg.RabbitMQDLQ, c.cfg.RabbitMQDLQ, c.cfg.RabbitMQDLX, false, nil); err != nil {
-		return fmt.Errorf("bind dlq: %w", err)
+		return false, fmt.Errorf("bind dlq: %w", err)
 	}
 
 	// Declare topic exchange and main notification queue with DLX routing.
 	if err := ch.ExchangeDeclare(c.cfg.RabbitMQExchange, "topic", true, false, false, false, nil); err != nil {
-		return fmt.Errorf("declare exchange: %w", err)
+		return false, fmt.Errorf("declare exchange: %w", err)
 	}
 	qArgs := amqp.Table{
 		"x-dead-letter-exchange":    c.cfg.RabbitMQDLX,
@@ -204,21 +207,21 @@ func (c *Consumer) consumeOnce(ctx context.Context) error {
 	}
 	q, err := ch.QueueDeclare(c.cfg.RabbitMQQueue, true, false, false, false, qArgs)
 	if err != nil {
-		return fmt.Errorf("declare main queue: %w", err)
+		return false, fmt.Errorf("declare main queue: %w", err)
 	}
 	for _, pattern := range []string{"auth.#", "expense.#"} {
 		if err := ch.QueueBind(q.Name, pattern, c.cfg.RabbitMQExchange, false, nil); err != nil {
-			return fmt.Errorf("bind queue to pattern %s: %w", pattern, err)
+			return false, fmt.Errorf("bind queue to pattern %s: %w", pattern, err)
 		}
 	}
 
 	if err := ch.Qos(c.cfg.PrefetchCount, 0, false); err != nil {
-		return fmt.Errorf("set qos: %w", err)
+		return false, fmt.Errorf("set qos: %w", err)
 	}
 
 	msgs, err := ch.Consume(q.Name, "", false /* manual ack */, false, false, false, nil)
 	if err != nil {
-		return fmt.Errorf("register consumer: %w", err)
+		return false, fmt.Errorf("register consumer: %w", err)
 	}
 
 	c.connected.Store(true)
@@ -235,14 +238,14 @@ func (c *Consumer) consumeOnce(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
-			return nil
+			return true, nil
 		case amqpErr := <-connClosed:
-			return fmt.Errorf("connection closed: %v", amqpErr)
+			return true, fmt.Errorf("connection closed: %v", amqpErr)
 		case amqpErr := <-chClosed:
-			return fmt.Errorf("channel closed: %v", amqpErr)
+			return true, fmt.Errorf("channel closed: %v", amqpErr)
 		case d, ok := <-msgs:
 			if !ok {
-				return fmt.Errorf("deliveries channel closed")
+				return true, fmt.Errorf("deliveries channel closed")
 			}
 			ack, procErr := c.processor.ProcessMessage(ctx, d.Body)
 			if ack {

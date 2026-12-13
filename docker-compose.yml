@@ -184,6 +184,8 @@ services:
       RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-notifications.queue}
       RABBITMQ_DLX: ${RABBITMQ_DLX:-expensemate.dlx}
       RABBITMQ_DLQ: ${RABBITMQ_DLQ:-notifications.dlq}
+      RABBITMQ_PREFETCH: ${RABBITMQ_PREFETCH:-10}
+      NOTIFICATION_MAX_RETRIES: ${NOTIFICATION_MAX_RETRIES:-3}
       EXPENSE_SERVICE_URL: http://expense-service:8082
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-only-internal-token-change-me}
       SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
