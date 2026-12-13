@@ -31,8 +31,13 @@ func main() {
 	}
 
 	var sender mailer.Sender
-	if cfg.SMTPUser != "" && cfg.SMTPPass != "" {
-		logger.Info("SMTP dispatch enabled", "host", cfg.SMTPHost, "port", cfg.SMTPPort, "from", cfg.SMTPFrom)
+	if cfg.SMTPHost != "" && cfg.SMTPHost != "none" {
+		logger.Info("SMTP dispatch enabled",
+			"host", cfg.SMTPHost,
+			"port", cfg.SMTPPort,
+			"from", cfg.SMTPFrom,
+			"auth_enabled", cfg.SMTPUser != "" && cfg.SMTPPass != "",
+		)
 		sender = &mailer.SMTPSender{
 			Host: cfg.SMTPHost,
 			Port: cfg.SMTPPort,
@@ -41,7 +46,7 @@ func main() {
 			From: cfg.SMTPFrom,
 		}
 	} else {
-		logger.Info("SMTP credentials not configured; using local outbox previews", "outbox_dir", cfg.OutboxDir)
+		logger.Info("SMTP dispatch disabled; using local outbox previews", "outbox_dir", cfg.OutboxDir)
 		sender = &mailer.OutboxSender{
 			OutboxDir: cfg.OutboxDir,
 			Logger:    logger,

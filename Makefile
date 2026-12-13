@@ -1,5 +1,5 @@
 COMPOSE ?= docker compose
-INFRA_SERVICES := auth-db expense-db redis rabbitmq
+INFRA_SERVICES := auth-db expense-db redis rabbitmq mailpit
 APP_SERVICES := auth-service expense-service api-gateway notification-service
 
 .DEFAULT_GOAL := help
@@ -16,20 +16,20 @@ help: ## Show available Makefile targets
 	@echo ""
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
 
-infra-up: ## Start DBs (auth-db, expense-db), Redis, and RabbitMQ only
+infra-up: ## Start DBs (auth-db, expense-db), Redis, RabbitMQ, and Mailpit only
 	$(COMPOSE) up -d --wait $(INFRA_SERVICES)
 
-infra-down: ## Stop and remove DBs, Redis, and RabbitMQ (preserve volumes)
+infra-down: ## Stop and remove DBs, Redis, RabbitMQ, and Mailpit (preserve volumes)
 	$(COMPOSE) rm -sf $(INFRA_SERVICES)
 
-infra-down-clean: ## Stop and remove DBs, Redis, and RabbitMQ and wipe volumes
+infra-down-clean: ## Stop and remove DBs, Redis, RabbitMQ, and Mailpit and wipe volumes
 	$(COMPOSE) rm -sf $(INFRA_SERVICES)
 	$(COMPOSE) down -v --remove-orphans
 
-up: ## Start DBs, Redis, RabbitMQ, and all backend microservices
+up: ## Start DBs, Redis, RabbitMQ, Mailpit, and all backend microservices
 	$(COMPOSE) up -d --build
 
-down: ## Stop and remove DBs, Redis, RabbitMQ, and all backend microservices (preserve volumes)
+down: ## Stop and remove DBs, Redis, RabbitMQ, Mailpit, and all backend microservices (preserve volumes)
 	$(COMPOSE) down
 
 migrate-up: ## Run up migrations for auth-service and expense-service

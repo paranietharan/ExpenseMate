@@ -181,7 +181,10 @@ func (s *SMTPSender) Send(_ context.Context, to, subject, htmlBody, _ string) er
 	if err != nil {
 		return err
 	}
-	auth := smtp.PlainAuth("", s.User, s.Pass, s.Host)
+	var auth smtp.Auth
+	if s.User != "" && s.Pass != "" {
+		auth = smtp.PlainAuth("", s.User, s.Pass, s.Host)
+	}
 	addr := fmt.Sprintf("%s:%s", s.Host, s.Port)
 	return smtp.SendMail(addr, auth, SanitizeHeader(s.From), []string{SanitizeHeader(to)}, payload)
 }
