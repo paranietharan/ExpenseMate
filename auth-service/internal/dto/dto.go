@@ -35,6 +35,10 @@ type MFAEmailEnableRequest struct {
 	Code string `json:"code"`
 }
 
+type DisableMFARequest struct {
+	Password string `json:"password"`
+}
+
 type StatusResponse struct {
 	UserID          string `json:"user_id"`
 	Email           string `json:"email"`
@@ -107,12 +111,10 @@ type UserSearchResponse struct {
 }
 
 type FriendRequestResponse struct {
-	ID         string `json:"id"`
-	SenderID   string `json:"sender_id"`
+	ID          string `json:"id"`
+	SenderID    string `json:"sender_id"`
 	SenderEmail string `json:"sender_email"`
-	ReceiverID string `json:"receiver_id"`
-	Status     string `json:"status"`
-	CreatedAt  string `json:"created_at"`
+	ReceiverID  string `json:"receiver_id"`
+	Status      string `json:"status"`
+	CreatedAt   string `json:"created_at"`
 }
-
-

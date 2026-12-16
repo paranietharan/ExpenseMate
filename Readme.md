@@ -1,45 +1,29 @@
 # ExpenseMate
 
-## API Gateway
-- Expose all the traffic to the internet
-- Validate all the incoming requests
+A Go backend microservices platform for shared expense splitting, P2P debt settlement, social friend/block management, and multi-factor authentication.
 
-## Auth Service
-- Handle Authentication and Authorization
+## Running the App
 
-## Expense Service
-- Handle Expense Creation
-- Split Logic
-- Receipt Storage
+```bash
+cp .env.example .env
+make up-migrate-seed
+```
 
-## Notification Service
-- Handle Notifications
+- **API Gateway:** `http://localhost:8080`
+- **Mailpit UI:** `http://localhost:8025`
 
-# Demo & Screenshots
+### Make Commands
 
-## Video Walkthrough
-Watch the video demonstration of the ExpenseMate features in action:
-
-[![ExpenseMate Demo Video Preview](https://markdown-videos-api.jorgenkh.no/youtube/1BA3QmWqUsE)](https://www.youtube.com/watch?v=1BA3QmWqUsE)
-
----
-
-## Screenshots Gallery
-
-### Web Interface
-
-#### Landing & Authentication Page
-![ExpenseMate Landing Page](docs/images/web-home-page.png)
-
-#### Dashboard & P2P Settle Up (Splitwise Flow)
-![ExpenseMate Dashboard](docs/images/web-dashboard.png)
-
----
-
-### Email Notifications
-
-#### OTP Security Challenge
-![OTP Verification Email](docs/images/otp-email.png)
-
-#### Real-time Activity Notification
-![Notification Email](docs/images/notification-email.png)
+| Command | Description |
+|---|---|
+| `make up` | Start DBs, Redis, RabbitMQ, Mailpit, and all services |
+| `make down` | Stop all containers (preserve volumes) |
+| `make up-migrate-seed` | Start infra, run migrations & seed, and start all services |
+| `make down-migrate-clean` | Revert migrations, stop all containers, and wipe volumes |
+| `make reset` | Clean reset (`down-migrate-clean` + `up-migrate-seed`) |
+| `make infra-up` | Start only DBs, Redis, RabbitMQ, and Mailpit |
+| `make infra-down` | Stop only infra containers (`infra-down-clean` also wipes volumes) |
+| `make migrate-up` / `make migrate-down` | Run or revert database migrations |
+| `make seed` | Run admin and `SEED_USERS` seeding |
+| `make ps` / `make logs` | Check container status or tail logs |
+| `make help` | List all available targets |

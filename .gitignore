@@ -3,5 +3,12 @@
 .DS_Store?
 ._*
 
+# Ignore IDE files
+.idea/
+
 # Ignore environment variables / secrets files
 .env
+
+# Ignore test coverage and outbox previews
+coverage.out
+notification-service/outbox/

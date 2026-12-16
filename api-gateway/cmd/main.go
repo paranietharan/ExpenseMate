@@ -2,21 +2,28 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"api-gateway/internal/config"
+	"api-gateway/internal/middleware"
 	"api-gateway/internal/server"
 
 	"github.com/redis/go-redis/v9"
 )
 
 func main() {
-	log.Println("Starting api-gateway...")
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	slog.SetDefault(logger)
 
-	cfg := config.Load()
+	logger.Info("starting api-gateway")
+	cfg := config.Load(logger)
 
 	redisAddr := fmt.Sprintf("%s:%s", cfg.RedisHost, cfg.RedisPort)
 	rClient := redis.NewClient(&redis.Options{
@@ -27,41 +34,56 @@ func main() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, err := rClient.Ping(ctx).Result()
-	if err != nil {
-		log.Fatalf("Redis connection error: %v", err)
+	if err := rClient.Ping(ctx).Err(); err != nil {
+		logger.Error("redis connection failed", "error", err)
+		os.Exit(1)
 	}
-	log.Println("Redis connection established successfully")
 	defer rClient.Close()
+	logger.Info("redis connection established")
 
-	gateway, err := server.NewGatewayServer(cfg.AuthServiceURL, cfg.ExpenseServiceURL, rClient)
+	store := server.NewRedisSessionStore(rClient)
+	limiter := middleware.NewRedisLimiter(rClient)
+
+	gateway, err := server.NewGatewayServer(cfg.AuthServiceURL, cfg.ExpenseServiceURL, store, limiter, cfg, logger)
 	if err != nil {
-		log.Fatalf("Failed to initialize gateway proxies: %v", err)
+		logger.Error("failed to initialize gateway proxies", "error", err)
+		os.Exit(1)
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/auth/", gateway.HandleAuth)
-	mux.HandleFunc("/api/auth/", gateway.HandleAuth)
-	mux.HandleFunc("/api/v1/auth/", gateway.HandleAuth)
+	httpServer := &http.Server{
+		Addr:              fmt.Sprintf(":%s", cfg.Port),
+		Handler:           gateway.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		redisStatus := "OK"
-		pingCtx, pingCancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer pingCancel()
-		if err := rClient.Ping(pingCtx).Err(); err != nil {
-			redisStatus = "DOWN"
-			w.WriteHeader(http.StatusServiceUnavailable)
-		} else {
-			w.WriteHeader(http.StatusOK)
+	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.Info("api-gateway listening", "port", cfg.Port)
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
 		}
-		fmt.Fprintf(w, `{"status":"UP","redis":"%s"}`, redisStatus)
-	})
+		close(errCh)
+	}()
 
-	mux.Handle("/", gateway.AuthMiddleware(http.HandlerFunc(gateway.HandleExpense)))
-
-	serverAddr := fmt.Sprintf(":%s", cfg.Port)
-	log.Printf("API Gateway listening on port %s...\n", cfg.Port)
-	if err := http.ListenAndServe(serverAddr, mux); err != nil {
-		log.Fatalf("Gateway failed to start: %v", err)
+	select {
+	case err := <-errCh:
+		if err != nil {
+			logger.Error("api-gateway server error", "error", err)
+			os.Exit(1)
+		}
+	case <-sigCtx.Done():
+		logger.Info("shutdown signal received")
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer shutdownCancel()
+		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+			logger.Error("graceful shutdown failed", "error", err)
+		}
+		logger.Info("api-gateway stopped")
 	}
 }
